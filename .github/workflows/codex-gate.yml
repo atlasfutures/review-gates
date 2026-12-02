@@ -4,7 +4,9 @@ name: codex-gate
 #   - the Codex review: its summary comment (codex-review-state:v1) names the head commit as
 #     completed with no unresolved findings, and the PR has no unresolved review threads; or
 #   - a human approval: an APPROVED review on the head commit by a user account that is not the author.
-# Codex does not review bot-authored PRs, so those pass only through a human approval.
+# Codex does not review bot-authored PRs, so those pass only through a human approval. A PR opened by
+# github-actions[bot] also passes only through a human approval, even when Codex clears it: the job's
+# token is its author, and GitHub refuses an approval from the author.
 # On the Codex path only, the job also submits an APPROVE review on the head commit with the
 # workflow's GITHUB_TOKEN (once per head). That approval is the routine-change review; paths that
 # need a human reviewer stay blocked by the ruleset's required reviewers. A new push dismisses it,
@@ -111,6 +113,10 @@ jobs:
           while True:
               ok1, why1 = codex_clear()
               ok2, why2 = human_approval()
+              if ok1 and author == "github-actions[bot]":
+                  # GitHub refuses an approval from the PR's own author, and this token is that author: pass only
+                  # through a human approval.
+                  ok1, why1 = False, f"Codex cleared {head[:8]}, but github-actions[bot] authored the PR and cannot approve it; needs a human approval"
               if ok1:
                   if os.environ.get("HEAD_REPO") != os.environ["BASE_REPO"]:
                       # Fork PR: never approve. Pass as on any run that posts no approval; the merge then needs
